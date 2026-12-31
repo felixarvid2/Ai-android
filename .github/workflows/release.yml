@@ -1,0 +1,88 @@
+name: Publish signed Android release
+on:
+  push:
+    branches: [main]
+    paths: ['docs/releases/v*.md']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag, e.g. v0.2.0
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: stegvis-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'felixarvid2/Ai-android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select version and verify the previously signed APK
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.tag }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          tag="$REQUESTED"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            notes=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- 'docs/releases/v*.md' | sort -V | tail -1)
+            [[ -n "$notes" ]] || exit 0
+            tag=$(basename "$notes" .md)
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git rev-parse --verify "refs/tags/$tag^{commit}"
+          notes="docs/releases/$tag.md"
+          read -r start key revision digest end < "$notes"
+          [[ "$start $key $end" == '<!-- apk -->' ]]
+          [[ "$revision" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+          apk="Stegvis-${tag#v}.apk"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --retry 3 \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$revision/$apk" -o "$apk"
+          printf '%s  %s\n' "$digest" "$apk" > "$apk.sha256"
+          sha256sum --check "$apk.sha256"
+
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk" > cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 7857de65b8ad0e33498976bc026fa24308e31f2c918ab99a2270d24b5c3ef755' cert.txt
+          "$tools/aapt" dump badging "$apk" > package.txt
+          grep -F "package: name='se.stegvis.assistant' " package.txt | grep -F "versionName='${tag#v}'"
+          tail -n +2 "$GITHUB_WORKSPACE/$notes" > release.md
+          printf 'TAG=%s\nAPK=%s\n' "$tag" "$apk" >> "$GITHUB_ENV"
+
+      - name: Publish missing assets and verify their GitHub digests
+        if: env.TAG != ''
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null; then
+            gh release create "$TAG" --repo "$GH_REPO" --verify-tag --title "Stegvis ${TAG#v}" \
+              --notes-file release.md "$APK" "$APK.sha256"
+          fi
+          api="repos/$GH_REPO/releases/tags/$TAG"
+          for file in "$APK" "$APK.sha256"; do
+            if ! gh api "$api" | jq -e --arg name "$file" 'any(.assets[]; .name == $name)' >/dev/null; then
+              gh release upload "$TAG" "$file" --repo "$GH_REPO"
+            fi
+            hash=$(sha256sum "$file" | cut -d' ' -f1)
+            gh api "$api" | jq -e --arg name "$file" --arg digest "sha256:$hash" \
+              'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)'
+          done
+          release_id=$(gh api "$api" --jq .id)
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F body=@release.md --silent

@@ -50,3 +50,13 @@ För ett eget releasebygge kör du `./gradlew assembleRelease` och signerar den 
 - Kör YouTube-exemplet med ofarliga testdata och jämför visat resultat med loggen. Växla mellan två tillåtna appar i samma uppdrag.
 - Byt manuellt till en spärrad, ofarlig testapp under ett AI-anrop. Kontrollera att uppdraget avbryts och att inga nya steg utförs.
 - Prova att låsa skärmen, stänga av tjänsten, bryta nätverket och trycka på Stoppa under ett pågående anrop. Kontrollera att uppdraget inte återupptas av sig självt.
+
+## Publicera en signerad APK
+
+GitHub Actions publicerar redan signerade filer. Signeringsnyckeln stannar hos den som bygger appen.
+
+1. Skapa versionstaggen `vX.Y.Z` för den testade källkoden. Lägg `Stegvis-X.Y.Z.apk` i grenen `downloads` och notera hela commit-id:t och APK-filens SHA-256.
+2. Skapa `docs/releases/vX.Y.Z.md` enligt [exemplet för v0.2.0](docs/releases/v0.2.0.md). Första raden innehåller `<!-- apk COMMIT SHA256 -->`. Uppdatera länkarna och skriv releasetexten på följande rader.
+3. Slå ihop en version åt gången till `main`. Flödet kontrollerar Android-signaturen, paketnamnet, versionen och filens kontrollsumma. Det bifogar APK-filen och en SHA-256-fil till den taggade releasen och verifierar GitHubs kontrollsummor. Det kan även startas manuellt från `main` med en befintlig tagg.
+
+En bilaga med avvikande innehåll stoppar flödet. Publicera ändrade byggen med ett nytt versionsnummer.
