@@ -1,0 +1,11 @@
+<resources>
+    <string name="service_info">Under ett uppdrag läser Stegvis knappar och text, öppnar appar och navigerar åt dig. Din instruktion och valda delar av skärmen delas med din AI-leverantör. Stoppa när som helst med den flytande knappen.</string>
+    <string name="stop_task">■  Stoppa</string>
+    <string name="confirm_tap">Tillåt tryck på\n«%1$s»</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#F5F7F9</item>
+    </style>
+</resources>
