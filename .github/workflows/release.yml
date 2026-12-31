@@ -54,10 +54,15 @@ jobs:
           printf '%s  %s\n' "$digest" "$apk" > "$apk.sha256"
           sha256sum --check "$apk.sha256"
 
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$tools/apksigner" verify --print-certs "$apk" > cert.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 7857de65b8ad0e33498976bc026fa24308e31f2c918ab99a2270d24b5c3ef755' cert.txt
-          "$tools/aapt" dump badging "$apk" > package.txt
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          fi
+          echo "Checking signing certificate with $tools/apksigner"
+          "$tools/apksigner" verify --print-certs-pem "$apk" > cert.txt
+          openssl x509 -in cert.txt -outform DER -out signer.der
+          echo '7857de65b8ad0e33498976bc026fa24308e31f2c918ab99a2270d24b5c3ef755  signer.der' | sha256sum --check
+          "$tools/aapt2" dump badging "$apk" > package.txt
           grep -F "package: name='se.stegvis.assistant' " package.txt | grep -F "versionName='${tag#v}'"
           tail -n +2 "$GITHUB_WORKSPACE/$notes" > release.md
           printf 'TAG=%s\nAPK=%s\n' "$tag" "$apk" >> "$GITHUB_ENV"
