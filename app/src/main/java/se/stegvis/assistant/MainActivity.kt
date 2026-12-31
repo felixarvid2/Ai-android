@@ -75,7 +75,9 @@ private fun Stegvis(store: Store, refresh: Int, login: ChatLogin) {
     var askStart by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     LaunchedEffect(refresh, revision) {
-        policy = withContext(Dispatchers.IO) { store.policy() }
+        val loaded = withContext(Dispatchers.IO) { store.policy() }
+        // A permission change may have completed while PackageManager was scanning.
+        policy = loaded.withAccess(store.access)
         attached = attached.filterTo(mutableSetOf(), policy::allowed)
     }
     val targets = remember(policy, goal, attached) { policy.targets(goal, attached) }
@@ -176,7 +178,8 @@ private fun Stegvis(store: Store, refresh: Int, login: ChatLogin) {
                 }
                 1 -> AppsPage(policy, attached, session.running, onAccess = {
                     store.access = it
-                    revision++
+                    policy = policy.withAccess(it)
+                    attached = attached.filterTo(mutableSetOf(), policy::allowed)
                 }, onAttach = { attached = it }, done = { tab = 0 })
                 2 -> LogPage(store, session)
                 3 -> SettingsPage(store, login, service != null, session.running, { showConsent = true }) { revision++ }

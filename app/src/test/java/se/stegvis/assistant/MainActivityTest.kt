@@ -20,6 +20,7 @@ class MainActivityTest {
         ui.waitUntil(5000) { Store(ui.activity).access.mode == Mode.FREE }
         ui.onNode(isToggleable()).assertIsOn().performClick()
         ui.waitUntil(5000) { Store(ui.activity).access.mode == Mode.SELECTED }
+        ui.onNode(isToggleable()).assertIsOff()
         ui.onNodeWithText("Till chatten").performClick()
         ui.onNodeWithText("Aktivera tillgänglighet").performClick()
         ui.onNodeWithText("Ge Stegvis åtkomst").assertIsDisplayed()

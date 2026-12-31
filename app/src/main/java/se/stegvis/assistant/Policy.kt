@@ -18,6 +18,8 @@ fun requireSafe(ok: Boolean, reason: String = "Ta över själv. Stegvis kunde in
 }
 
 class Policy(val apps: List<InstalledApp>, private val protected: Set<String>, val access: Access) {
+    fun withAccess(value: Access) = if (value == access) this else Policy(apps, protected, value)
+
     private val byId = apps.associateBy { it.id }
     private val sensitiveApp = Regex(
         """bank|swish|freja.?eid|klarna|paypal|revolut|wallet|plånbok|google.?pay|samsung.?pay|samsungpay|pay.?app|garmin.?pay|""" +
